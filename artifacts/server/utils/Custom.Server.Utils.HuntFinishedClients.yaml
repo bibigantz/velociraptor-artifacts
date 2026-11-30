@@ -24,7 +24,7 @@ parameters:
 
 sources:
   - query: |
-      LET HuntFlows <= SELECT
+      LET HuntFlows = SELECT
           Flow.client_id AS ClientId,
           Flow.session_id AS FlowId,
           Flow.state AS State,
@@ -36,19 +36,18 @@ sources:
          OR (StateFilter = "FINISHED" AND Flow.state =~ "^(FINISHED|COMPLETED)$")
          OR Flow.state =~ StateFilter
 
-      SELECT * FROM foreach(
-        row=HuntFlows,
-        query={
-          SELECT ClientId,
-                 os_info.hostname AS Hostname,
-                 os_info.system AS OS,
-                 last_ip AS LastIP,
-                 labels AS Labels,
-                 FlowId,
-                 State,
-                 CollectedRows,
-                 StartedAt,
-                 FinishedAt
-          FROM client_info(client_id=ClientId)
-        }
-      )
+      LET Enriched = SELECT *,
+          client_info(client_id=ClientId) AS Info
+      FROM HuntFlows
+
+      SELECT ClientId,
+             Info.os_info.hostname AS Hostname,
+             Info.os_info.system AS OS,
+             Info.last_ip AS LastIP,
+             Info.labels AS Labels,
+             FlowId,
+             State,
+             CollectedRows,
+             StartedAt,
+             FinishedAt
+      FROM Enriched
