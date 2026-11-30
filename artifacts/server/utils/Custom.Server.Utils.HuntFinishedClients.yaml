@@ -25,12 +25,12 @@ parameters:
 sources:
   - query: |
       LET HuntFlows <= SELECT
-          if(condition=Flow.client_id, then=Flow.client_id, else=client_id) AS ClientId,
-          if(condition=Flow.session_id, then=Flow.session_id, else=session_id) AS FlowId,
-          if(condition=Flow.state, then=Flow.state, else=state) AS State,
-          if(condition=Flow.total_collected_rows, then=Flow.total_collected_rows, else=total_collected_rows) AS CollectedRows,
-          timestamp(epoch=if(condition=Flow.create_time, then=Flow.create_time, else=create_time)) AS StartedAt,
-          timestamp(epoch=if(condition=Flow.active_time, then=Flow.active_time, else=active_time)) AS FinishedAt
+          Flow.client_id AS ClientId,
+          Flow.session_id AS FlowId,
+          Flow.state AS State,
+          Flow.total_collected_rows AS CollectedRows,
+          timestamp(epoch=Flow.create_time) AS StartedAt,
+          timestamp(epoch=Flow.active_time) AS FinishedAt
       FROM hunt_flows(hunt_id=HuntId)
       WHERE StateFilter = "ALL"
          OR (StateFilter = "FINISHED" AND State =~ "^(FINISHED|COMPLETED)$")
