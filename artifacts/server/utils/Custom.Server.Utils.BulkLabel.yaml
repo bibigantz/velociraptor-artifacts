@@ -1,0 +1,63 @@
+name: Custom.Server.Utils.BulkLabel
+description: |
+  Bulk add or remove labels on a group of clients from an uploaded TXT or CSV file.
+  Supports hostnames (case-insensitive) and Client IDs (e.g. C.1234567890abcdef),
+  separated by newlines, commas, or semicolons.
+
+type: SERVER
+
+parameters:
+  - name: TargetFile
+    type: upload
+    description: Upload a .txt (one host/client_id per line) or .csv file.
+
+  - name: Labels
+    type: string
+    default: ""
+    description: Label(s) to apply or remove. Separate multiple labels with commas (e.g. Sales,Investigate).
+
+  - name: Operation
+    type: choices
+    default: set
+    choices:
+      - set
+      - remove
+    description: Whether to add (set) or remove the specified label(s).
+
+  - name: DryRun
+    type: bool
+    default: true
+    description: Preview matching clients without making any label changes.
+
+sources:
+  - query: |
+      -- Parse targets from uploaded TXT or CSV (handles newlines, commas, semicolons, quotes, and UTF-8 BOM)
+      LET Targets <= SELECT lowcase(string=regex_replace(
+                       source=_value,
+                       re='^[\s"\x{feff}]+|[\s"]+$',
+                       replace=''
+                     )) AS Item
+                     FROM foreach(row=split(string=TargetFile, sep='[\r\n,;]+'))
+                     WHERE Item != ''
+
+      -- Parse one or more comma-separated labels
+      LET LabelList <= SELECT regex_replace(
+                         source=_value,
+                         re='^\s+|\s+$',
+                         replace=''
+                       ) AS Name
+                       FROM foreach(row=split(string=Labels, sep=','))
+                       WHERE Name != ''
+
+      -- Match clients by hostname or client_id and apply/remove labels
+      SELECT client_id,
+             os_info.hostname AS Hostname,
+             os_info.system AS OS,
+             last_ip AS LastIP,
+             labels AS PreviousLabels,
+             if(condition=DryRun,
+                then="DRY RUN - no changes made",
+                else=label(client_id=client_id, labels=LabelList.Name, op=Operation)) AS Result
+      FROM clients()
+      WHERE lowcase(string=os_info.hostname) IN Targets.Item
+         OR lowcase(string=client_id) IN Targets.Item

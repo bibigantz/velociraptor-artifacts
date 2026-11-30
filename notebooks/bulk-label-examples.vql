@@ -1,0 +1,38 @@
+-- =============================================================================
+-- Velociraptor Notebook VQL Examples: Bulk Labeling Clients
+-- Tip: Run the SELECT without label(...) first as a dry run to verify matches.
+-- =============================================================================
+
+-- 1. Label by a list of Hostnames (case-insensitive)
+LET Targets <= ("host-01", "host-02", "host-03")
+LET TargetLabels <= "MyGroupLabel"
+
+SELECT client_id,
+       os_info.hostname AS Hostname,
+       label(client_id=client_id, labels=TargetLabels, op="set") AS LabelResult
+FROM clients()
+WHERE lowcase(string=os_info.hostname) IN Targets
+
+
+-- 2. Label by a list of Client IDs
+LET Targets <= ("C.1234567890abcdef", "C.fedcba0987654321")
+LET TargetLabels <= "MyGroupLabel"
+
+SELECT client_id,
+       os_info.hostname AS Hostname,
+       label(client_id=client_id, labels=TargetLabels, op="set") AS LabelResult
+FROM clients()
+WHERE client_id IN Targets
+
+
+-- 3. Label by Hostname pattern and OS
+LET TargetLabels <= "Finance-Windows"
+
+SELECT client_id,
+       os_info.hostname AS Hostname,
+       os_info.system AS OS,
+       last_ip,
+       label(client_id=client_id, labels=TargetLabels, op="set") AS LabelResult
+FROM clients()
+WHERE os_info.hostname =~ "^FIN-"
+  AND os_info.system =~ "windows"

@@ -1,0 +1,101 @@
+name: Custom.Server.Utils.CompareClientLists
+description: |
+  Compare two uploaded CSV or TXT client lists and find clients that are in List 1
+  but NOT in List 2 (or optionally in List 2 only, or in both).
+  Works with single-column lists, plain TXT files, or multi-column CSVs (by specifying column names).
+
+type: SERVER
+
+parameters:
+  - name: List1File
+    type: upload
+    description: Upload List 1 (.csv or .txt).
+
+  - name: List1Column
+    type: string
+    default: ""
+    description: Optional CSV column name for List 1 (e.g. Hostname or ClientId). Leave blank for a plain TXT or single-column file.
+
+  - name: List2File
+    type: upload
+    description: Upload List 2 (.csv or .txt).
+
+  - name: List2Column
+    type: string
+    default: ""
+    description: Optional CSV column name for List 2 (e.g. Hostname or ClientId). Leave blank for a plain TXT or single-column file.
+
+  - name: Mode
+    type: choices
+    default: List1_Not_In_List2
+    choices:
+      - List1_Not_In_List2
+      - List2_Not_In_List1
+      - In_Both
+    description: Comparison mode (defaults to items in List 1 that are missing from List 2).
+
+sources:
+  - query: |
+      LET Raw1 <= if(
+        condition=List1Column != "",
+        then={
+          SELECT get(item=_, member=List1Column) AS Val
+          FROM parse_csv(filename=List1File, accessor="data")
+        },
+        else={
+          SELECT _value AS Val
+          FROM foreach(row=split(string=List1File, sep='[\r\n,;]+'))
+        }
+      )
+
+      LET Raw2 <= if(
+        condition=List2Column != "",
+        then={
+          SELECT get(item=_, member=List2Column) AS Val
+          FROM parse_csv(filename=List2File, accessor="data")
+        },
+        else={
+          SELECT _value AS Val
+          FROM foreach(row=split(string=List2File, sep='[\r\n,;]+'))
+        }
+      )
+
+      LET List1 <= SELECT lowcase(string=regex_replace(
+                            source=str(str=Val),
+                            re='^[\s"\x{feff}]+|[\s"]+$',
+                            replace=''
+                          )) AS Item
+                   FROM Raw1
+                   WHERE Item != ''
+                   GROUP BY Item
+
+      LET List2 <= SELECT lowcase(string=regex_replace(
+                            source=str(str=Val),
+                            re='^[\s"\x{feff}]+|[\s"]+$',
+                            replace=''
+                          )) AS Item
+                   FROM Raw2
+                   WHERE Item != ''
+                   GROUP BY Item
+
+      SELECT * FROM if(
+        condition=Mode = "List1_Not_In_List2",
+        then={
+          SELECT Item AS Client
+          FROM List1
+          WHERE NOT (Item IN List2.Item)
+        },
+        else=if(
+          condition=Mode = "List2_Not_In_List1",
+          then={
+            SELECT Item AS Client
+            FROM List2
+            WHERE NOT (Item IN List1.Item)
+          },
+          else={
+            SELECT Item AS Client
+            FROM List1
+            WHERE Item IN List2.Item
+          }
+        )
+      )

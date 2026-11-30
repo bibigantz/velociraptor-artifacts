@@ -1,0 +1,54 @@
+name: Custom.Server.Utils.HuntFinishedClients
+description: |
+  Returns all clients that finished (or match a selected state) in a specific Hunt,
+  enriched with hostname, OS, IP, labels, and flow completion details.
+  Results can be exported directly to CSV from the GUI.
+
+type: SERVER
+
+parameters:
+  - name: HuntId
+    type: string
+    default: ""
+    description: The Hunt ID to query (e.g. H.C6508PLOOPD2U).
+
+  - name: StateFilter
+    type: choices
+    default: FINISHED
+    choices:
+      - FINISHED
+      - RUNNING
+      - ERROR
+      - ALL
+    description: Filter hunt flows by execution state.
+
+sources:
+  - query: |
+      LET HuntFlows <= SELECT
+          if(condition=Flow.client_id, then=Flow.client_id, else=client_id) AS ClientId,
+          if(condition=Flow.session_id, then=Flow.session_id, else=session_id) AS FlowId,
+          if(condition=Flow.state, then=Flow.state, else=state) AS State,
+          if(condition=Flow.total_collected_rows, then=Flow.total_collected_rows, else=total_collected_rows) AS CollectedRows,
+          timestamp(epoch=if(condition=Flow.create_time, then=Flow.create_time, else=create_time)) AS StartedAt,
+          timestamp(epoch=if(condition=Flow.active_time, then=Flow.active_time, else=active_time)) AS FinishedAt
+      FROM hunt_flows(hunt_id=HuntId)
+      WHERE StateFilter = "ALL"
+         OR (StateFilter = "FINISHED" AND State =~ "^(FINISHED|COMPLETED)$")
+         OR State =~ StateFilter
+
+      SELECT * FROM foreach(
+        row=HuntFlows,
+        query={
+          SELECT ClientId,
+                 os_info.hostname AS Hostname,
+                 os_info.system AS OS,
+                 last_ip AS LastIP,
+                 labels AS Labels,
+                 FlowId,
+                 State,
+                 CollectedRows,
+                 StartedAt,
+                 FinishedAt
+          FROM client_info(client_id=ClientId)
+        }
+      )
