@@ -44,7 +44,7 @@ sources:
         },
         else={
           SELECT _value AS Val
-          FROM foreach(row=split(string=List1File, sep='[\r\n,;]+'))
+          FROM items(item=split(string=List1File, sep='[\r\n,;]+'))
         }
       )
 
@@ -56,7 +56,7 @@ sources:
         },
         else={
           SELECT _value AS Val
-          FROM foreach(row=split(string=List2File, sep='[\r\n,;]+'))
+          FROM items(item=split(string=List2File, sep='[\r\n,;]+'))
         }
       )
 

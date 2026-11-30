@@ -37,7 +37,7 @@ sources:
                          re='^[\s"\x{feff}]+|[\s"]+$',
                          replace=''
                        )) AS Item
-                       FROM foreach(row=split(string=TargetFile, sep='[\r\n,;]+'))
+                       FROM items(item=split(string=TargetFile, sep='[\r\n,;]+'))
 
       LET Targets <= SELECT Item
                      FROM RawTargets
@@ -54,7 +54,7 @@ sources:
                         re='^\s+|\s+$',
                         replace=''
                       ) AS Name
-                      FROM foreach(row=split(string=Labels, sep=','))
+                      FROM items(item=split(string=Labels, sep=','))
 
       LET LabelList <= SELECT Name
                        FROM RawLabels
