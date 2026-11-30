@@ -60,21 +60,27 @@ sources:
         }
       )
 
-      LET List1 <= SELECT lowcase(string=regex_replace(
-                            source=str(str=Val),
-                            re='^[\s"\x{feff}]+|[\s"]+$',
-                            replace=''
-                          )) AS Item
-                   FROM Raw1
+      LET Norm1 = SELECT lowcase(string=regex_replace(
+                           source=str(str=Val),
+                           re='^[\s"\x{feff}]+|[\s"]+$',
+                           replace=''
+                         )) AS Item
+                  FROM Raw1
+
+      LET List1 <= SELECT Item
+                   FROM Norm1
                    WHERE Item != ''
                    GROUP BY Item
 
-      LET List2 <= SELECT lowcase(string=regex_replace(
-                            source=str(str=Val),
-                            re='^[\s"\x{feff}]+|[\s"]+$',
-                            replace=''
-                          )) AS Item
-                   FROM Raw2
+      LET Norm2 = SELECT lowcase(string=regex_replace(
+                           source=str(str=Val),
+                           re='^[\s"\x{feff}]+|[\s"]+$',
+                           replace=''
+                         )) AS Item
+                  FROM Raw2
+
+      LET List2 <= SELECT Item
+                   FROM Norm2
                    WHERE Item != ''
                    GROUP BY Item
 
