@@ -12,6 +12,11 @@ velociraptor-artifacts/
 │           ├── Custom.Server.Utils.BulkLabel.yaml
 │           ├── Custom.Server.Utils.CompareClientLists.yaml
 │           └── Custom.Server.Utils.HuntFinishedClients.yaml
+├── docs/
+│   ├── Custom.Server.Utils.BulkLabel.docx
+│   ├── Custom.Server.Utils.CompareClientLists.docx
+│   ├── Custom.Server.Utils.HuntFinishedClients.docx
+│   └── Velociraptor-Artifacts-Complete-Guide.docx
 └── notebooks/
     └── bulk-label-examples.vql
 ```
