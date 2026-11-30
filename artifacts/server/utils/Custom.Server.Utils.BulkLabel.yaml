@@ -30,14 +30,30 @@ parameters:
     description: Preview matching clients without making any label changes.
 
 sources:
-  - query: |
-      -- Parse targets from uploaded TXT or CSV (handles newlines, commas, semicolons, quotes, and UTF-8 BOM)
+  - name: Results
+    precondition: SELECT * FROM scope()
+    query: |
+      -- Auto-detect whether TargetFile is a local temp path, a file_store path, or raw text
+      LET FileFromDisk = read_file(filename=TargetFile)
+      LET FileFromStore = read_file(filename=TargetFile, accessor="file_store")
+      LET FileContent = if(
+        condition=FileFromDisk != "",
+        then=FileFromDisk,
+        else=if(
+          condition=FileFromStore != "",
+          then=FileFromStore,
+          else=TargetFile
+        )
+      )
+
+      -- Normalize commas/semicolons to newlines and parse with parse_lines (accessor="data")
+      LET NormalizedText = regex_replace(source=FileContent, re='[,;]+', replace="\n")
       LET RawTargets = SELECT lowcase(string=regex_replace(
-                         source=_value,
+                         source=Line,
                          re='^[\s"\x{feff}]+|[\s"]+$',
                          replace=''
                        )) AS Item
-                       FROM items(item=split(string=TargetFile, sep='[\r\n,;]+'))
+                       FROM parse_lines(filename=NormalizedText, accessor="data")
 
       LET Targets <= SELECT Item
                      FROM RawTargets
@@ -49,12 +65,13 @@ sources:
                               WHERE NOT Item =~ '^c\.'
 
       -- Parse one or more comma-separated labels
+      LET NormalizedLabels = regex_replace(source=Labels, re='[,;]+', replace="\n")
       LET RawLabels = SELECT regex_replace(
-                        source=_value,
+                        source=Line,
                         re='^\s+|\s+$',
                         replace=''
                       ) AS Name
-                      FROM items(item=split(string=Labels, sep=','))
+                      FROM parse_lines(filename=NormalizedLabels, accessor="data")
 
       LET LabelList <= SELECT Name
                        FROM RawLabels
@@ -73,3 +90,31 @@ sources:
       WHERE lowcase(string=os_info.hostname) IN Targets.Item
          OR lowcase(string=split(string=os_info.hostname, sep='\.')[0]) IN TargetShortNames.ShortName
          OR lowcase(string=client_id) IN Targets.Item
+
+  - name: Debug
+    query: |
+      LET FileFromDisk = read_file(filename=TargetFile)
+      LET FileFromStore = read_file(filename=TargetFile, accessor="file_store")
+      LET FileContent = if(
+        condition=FileFromDisk != "",
+        then=FileFromDisk,
+        else=if(
+          condition=FileFromStore != "",
+          then=FileFromStore,
+          else=TargetFile
+        )
+      )
+      LET NormalizedText = regex_replace(source=FileContent, re='[,;]+', replace="\n")
+      LET RawTargets = SELECT lowcase(string=regex_replace(
+                         source=Line,
+                         re='^[\s"\x{feff}]+|[\s"]+$',
+                         replace=''
+                       )) AS Item
+                       FROM parse_lines(filename=NormalizedText, accessor="data")
+      LET Targets <= SELECT Item FROM RawTargets WHERE Item != ''
+
+      SELECT TargetFile AS RawParamValue,
+             len(list=FileContent) AS ContentLength,
+             Targets.Item AS ParsedTargets,
+             (SELECT os_info.hostname FROM clients() LIMIT 3).os_info.hostname AS SampleClientHostnames
+      FROM scope()
